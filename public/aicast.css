@@ -1,0 +1,240 @@
+:root {
+	--bg: #15171c;
+	--panel: #1d2026;
+	--ink: #d6d2c4;
+	--amber: #ffb000;
+	--red: #ff3b30;
+	--pico-font-family: 'Source Code Pro', monospace;
+	--pico-primary-focus: var(--amber);
+	--pico-button-base-background: var(--panel);
+	--pico-button-base-border: 1px solid var(--ink);
+}
+
+html {
+	background-color: var(--bg);
+	color: var(--ink);
+}
+
+body {
+	background-color: var(--bg);
+	color: var(--ink);
+	font-family: var(--pico-font-family);
+}
+
+main {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 1rem;
+}
+
+.status-strip {
+	display: grid;
+	grid-template-columns: auto 1fr auto auto auto;
+	gap: 1rem;
+	padding: 1rem;
+	background-color: var(--panel);
+	border: 1px solid var(--ink);
+	border-radius: 0.5rem;
+	margin-bottom: 1rem;
+	box-shadow: inset 0 0 8px rgba(0,0,0,0.5);
+}
+
+.lamp {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background-color: #552222;
+	margin-right: 0.5rem;
+	transition: all 0.3s ease;
+}
+
+.lamp.on {
+	background-color: var(--red);
+	box-shadow: 0 0 12px var(--red);
+	animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+	0%, 100% { box-shadow: 0 0 12px var(--red); }
+	50% { box-shadow: 0 0 24px var(--red); }
+}
+
+h2 {
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	border-bottom: 1px solid var(--ink);
+	padding-bottom: 0.5rem;
+	margin-top: 1.5rem;
+	margin-bottom: 1rem;
+}
+
+section {
+	margin-bottom: 2rem;
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+th, td {
+	padding: 0.5rem;
+	border: 1px solid var(--ink);
+	text-align: left;
+}
+
+th {
+	background-color: var(--panel);
+	font-weight: 700;
+}
+
+td {
+	background-color: var(--bg);
+}
+
+tr:hover td {
+	background-color: var(--panel);
+}
+
+input, textarea, select {
+	background-color: var(--panel);
+	border: 1px solid var(--ink);
+	color: var(--ink);
+	font-family: var(--pico-font-family);
+	padding: 0.5rem;
+	margin: 0.25rem 0;
+}
+
+input:focus, textarea:focus, select:focus {
+	outline: none;
+	border-color: var(--amber);
+	box-shadow: 0 0 4px var(--amber);
+}
+
+button {
+	background-color: var(--panel);
+	border: 1px solid var(--ink);
+	color: var(--ink);
+	padding: 0.5rem 1rem;
+	cursor: pointer;
+	font-family: var(--pico-font-family);
+	transition: all 0.2s ease;
+}
+
+button:hover {
+	background-color: var(--amber);
+	border-color: var(--amber);
+	color: var(--bg);
+}
+
+.endpoint-group {
+	background-color: var(--panel);
+	padding: 1rem;
+	border-radius: 0.5rem;
+	margin-bottom: 1rem;
+}
+
+.endpoint-group label {
+	display: block;
+	margin-bottom: 0.5rem;
+}
+
+progress {
+	width: 100%;
+	height: 20px;
+	border: 1px solid var(--ink);
+	background-color: var(--panel);
+}
+
+progress::-webkit-progress-bar {
+	background-color: var(--panel);
+	border: 1px solid var(--ink);
+}
+
+progress::-webkit-progress-value {
+	background-color: var(--amber);
+}
+
+progress::-moz-progress-bar {
+	background-color: var(--amber);
+}
+
+.spinner {
+	display: inline-block;
+	width: 20px;
+	height: 20px;
+	border: 2px solid var(--ink);
+	border-top-color: var(--amber);
+	border-radius: 50%;
+	animation: spin 0.6s linear infinite;
+}
+
+td .spinner {
+	display: block;
+	margin: 0 auto;
+}
+
+@keyframes spin {
+	to { transform: rotate(360deg); }
+}
+
+small {
+	display: block;
+	color: var(--ink);
+	opacity: 0.7;
+	margin-top: 0.5rem;
+}
+
+ul {
+	padding-left: 1.5rem;
+}
+
+li {
+	margin-bottom: 0.25rem;
+}
+
+a {
+	color: var(--amber);
+	text-decoration: none;
+	word-break: break-all;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+button.save {
+	background-color: var(--amber);
+	border-color: var(--amber);
+	color: var(--bg);
+	font-weight: 700;
+}
+
+ul.plays {
+	list-style: none;
+	padding-left: 0;
+	margin: 0;
+	white-space: nowrap;
+}
+
+button:disabled {
+	opacity: 0.3;
+	cursor: not-allowed;
+}
+
+.band-new {
+	box-shadow: inset 0 0 8px var(--red);
+}
+
+.section-body {
+	position: relative;
+}
+
+.save-overlay {
+	position: absolute;
+	inset: 0;
+	background-color: rgba( 21, 23, 28, 0.6 );
+	z-index: 10;
+	cursor: not-allowed;
+}

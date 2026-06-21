@@ -1,0 +1,33 @@
+{
+	"name": "aicast",
+	"version": "0.1.0",
+	"description": "Generative web radio daemon: ACE-Step songs, LLM lyrics, shared MP3 broadcast",
+	"type": "module",
+	"private": true,
+	"engines": {
+		"node": ">=20"
+	},
+	"imports": {
+		"#dist/*": "./dist/*"
+	},
+	"scripts": {
+		"build": "node build.mjs daemon tests",
+		"tests": "ava",
+		"start": "node dist/index.js"
+	},
+	"dependencies": {
+		"@hono/node-server": "^1.19.14",
+		"hono": "^4.12.25",
+		"mp3tag.js": "^3.16.0"
+	},
+	"devDependencies": {
+		"@types/node": "^25.9.3",
+		"ava": "~6.4.1",
+		"typescript": "^5.9.3"
+	},
+	"ava": {
+		"files": [
+			"tests/dist/**/*.test.js"
+		]
+	}
+}
