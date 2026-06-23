@@ -206,3 +206,64 @@ test( 'load ignores null playCursor field in state.json', async ( t ) => {
 		await fs.rm( tmpDir, { recursive: true } );
 	}
 } );
+
+test( 'totalPlays defaults to 0', ( t ) => {
+	const store: StateStore = new StateStore( '/tmp/nonexistent' );
+	t.is( store.totalPlays, 0 );
+} );
+
+test( 'incrementTotalPlays increments and persists', async ( t ) => {
+	const tmpDir: string = await fs.mkdtemp( path.join( os.tmpdir(), 'aicast-state-plays-' ) );
+	try {
+		const statePath: string = path.join( tmpDir, 'state.json' );
+		const store1: StateStore = new StateStore( statePath );
+		await store1.incrementTotalPlays();
+		t.is( store1.totalPlays, 1 );
+
+		const store2: StateStore = new StateStore( statePath );
+		await store2.load();
+		t.is( store2.totalPlays, 1 );
+	} finally {
+		await fs.rm( tmpDir, { recursive: true } );
+	}
+} );
+
+test( 'resetTotalPlays resets to 0 and persists', async ( t ) => {
+	const tmpDir: string = await fs.mkdtemp( path.join( os.tmpdir(), 'aicast-state-reset-plays-' ) );
+	try {
+		const statePath: string = path.join( tmpDir, 'state.json' );
+		const store1: StateStore = new StateStore( statePath );
+		await store1.incrementTotalPlays();
+		await store1.incrementTotalPlays();
+		t.is( store1.totalPlays, 2 );
+
+		await store1.resetTotalPlays();
+		t.is( store1.totalPlays, 0 );
+
+		const store2: StateStore = new StateStore( statePath );
+		await store2.load();
+		t.is( store2.totalPlays, 0 );
+	} finally {
+		await fs.rm( tmpDir, { recursive: true } );
+	}
+} );
+
+test( 'reset() does not affect totalPlays', async ( t ) => {
+	const tmpDir: string = await fs.mkdtemp( path.join( os.tmpdir(), 'aicast-state-reset-independent-' ) );
+	try {
+		const statePath: string = path.join( tmpDir, 'state.json' );
+		const bKey: string = Keys.bandKey( 'test', 'en' );
+		const tKey: string = Keys.themeKey( 'rain' );
+
+		const store: StateStore = new StateStore( statePath );
+		await store.setLastPlayedIndex( bKey, tKey, 5 );
+		await store.incrementTotalPlays();
+		await store.incrementTotalPlays();
+		t.is( store.totalPlays, 2 );
+
+		await store.reset();
+		t.is( store.totalPlays, 2 );
+	} finally {
+		await fs.rm( tmpDir, { recursive: true } );
+	}
+} );

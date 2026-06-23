@@ -14,6 +14,7 @@ export declare class StateStore {
     private _path;
     private _entries;
     private _playCursor;
+    private _totalPlays;
     constructor(path: string);
     load(): Promise<void>;
     slotPlays(bKey: string, tKey: string): number;
@@ -23,6 +24,9 @@ export declare class StateStore {
     setCursor(bandKey: string, themeKey: string, position: number): Promise<void>;
     resetSlot(bKey: string, tKey: string): Promise<void>;
     reset(bKey?: string): Promise<void>;
+    get totalPlays(): number;
+    incrementTotalPlays(): Promise<void>;
+    resetTotalPlays(): Promise<void>;
     private _ensure;
     private _sync;
 }

@@ -27,10 +27,10 @@ export class LlmClient {
 		const cL1: number = lines.length;
 		for( let iL1: number = 0; iL1 < cL1; iL1++ ) {
 			const line: string = lines[ iL1 ];
-			const match: RegExpMatchArray | null = line.match( /^\s*TITLE:\s*(.+)$/i );
+			const match: RegExpMatchArray | null = line.match( /^\s*TITLE:\s*(.+?)\s*$/i );
 			if( null !== match ) {
 				titleIndex = iL1;
-				let title: string = match[ 1 ].trim();
+				let title: string = match[ 1 ];
 				// Strip surrounding quotes if present
 				if( ( '"' === title[ 0 ] && '"' === title[ title.length - 1 ] ) || ( "'" === title[ 0 ] && "'" === title[ title.length - 1 ] ) ) {
 					title = title.slice( 1, -1 );
@@ -107,13 +107,15 @@ export class LlmClient {
 			model: string;
 			messages: Array<{ role: string; content: string }>;
 			temperature: number;
+			reasoning_effort?: string;
 		} = {
 			model: this._config.model,
 			messages: [
 				{ role: 'system', content: system },
 				{ role: 'user', content: user }
 			],
-			temperature
+			temperature,
+			reasoning_effort: this._config.reasoningEffort
 		};
 
 		const headers: Record<string, string> = {
@@ -124,7 +126,8 @@ export class LlmClient {
 			headers[ 'Authorization' ] = `Bearer ${ this._config.apiKey }`;
 		}
 
-		Log.line( 'llm', `request POST ${ url } model=${ this._config.model } temperature=${ temperature }` );
+		const reasoningEffortLog: string = undefined !== this._config.reasoningEffort ? ` reasoningEffort=${ this._config.reasoningEffort }` : '';
+		Log.line( 'llm', `request POST ${ url } model=${ this._config.model } temperature=${ temperature }${ reasoningEffortLog }` );
 
 		const response: Response = await this._fetch( url, {
 			method: 'POST',

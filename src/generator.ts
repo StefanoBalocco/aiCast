@@ -3,7 +3,7 @@ import { type ConfigStore } from './config.js';
 import { type StateStore } from './state.js';
 import { Library } from './library.js';
 import { Scheduler, type ThemeSlot } from './scheduler.js';
-import { type Config, type AudioEndpointConfig, type TextEndpointConfig, type Band } from './keys.js';
+import { type Config, type AudioEndpointConfig, type TextEndpointConfig, type Band, Keys } from './keys.js';
 import { LlmClient, type LlmSong } from './llm.js';
 import { type AudioClient, type AceStepRequest, AudioClientFactory } from './acestep.js';
 import { AudioEncoding } from './encode.js';
@@ -216,7 +216,7 @@ export class Generator {
 				if( undefined !== targetSlot ) {
 					const band: Undefinedable<Band> = this._configStore.entryForBandKey( targetSlot.bandKey );
 					if( band ) {
-						Log.line( 'generator', `generating "${ band.prompt }" (${ band.language }), prompt=${ targetSlot.prompt ?? '[instrumental]' }` );
+						Log.line( 'generator', `generating "${ band.prompt }" (${ band.language ?? Keys.defaultLanguage }), prompt=${ targetSlot.prompt ?? '[instrumental]' }` );
 
 						// Generate band name through LLM queue if needed
 						let bandName: string = this._configStore.bandNameOf( targetSlot.bandKey ) ?? '';
@@ -224,7 +224,7 @@ export class Generator {
 							const bkJobKey: string = `bandName_${ targetSlot.bandKey }`;
 							bandName = await this._llmQueue.run<string>( bkJobKey, async () => {
 								const llm: LlmClient = this._llmFactory( config.text, this._fetchImpl );
-								const generatedName: string = await llm.bandName( band.prompt, band.language );
+								const generatedName: string = await llm.bandName( band.prompt, band.language ?? Keys.defaultLanguage );
 								await this._configStore.setBandName( band, generatedName );
 								return generatedName;
 							} );
@@ -240,41 +240,44 @@ export class Generator {
 							const llmDuration: number = targetSlot.audioDuration ?? config.generation.audioDuration;
 							const song: LlmSong = await this._llmQueue.run<LlmSong>( llmKey, async () => {
 								const llm: LlmClient = this._llmFactory( config.text, this._fetchImpl );
-								return llm.song( band.prompt, band.language, targetSlot.prompt, llmDuration );
+								return llm.song( band.prompt, band.language ?? Keys.defaultLanguage, targetSlot.prompt, llmDuration );
 							} );
 
-							// Title-only response for a lyrical track is invalid
-							if( undefined === song.lyrics || !song.lyrics.trim() ) {
-								failureMessage = 'Lyrical song returned title-only response, retrying later';
-							} else {
-								// Normalize title/lyrics at the write site
-								const normalizedTitle: string = song.title.replace( /\r\n/g, '\n' ).replace( /\r/g, '\n' ).trim();
-								const normalizedLyrics: string = song.lyrics.replace( /\r\n/g, '\n' ).replace( /\r/g, '\n' ).trim();
+							// Normalize title/lyrics at the write site
+							const normalizedTitle: string = song.title.replace( /\r\n/g, '\n' ).replace( /\r/g, '\n' ).trim();
+							const normalizedLyrics: string = song.lyrics!.replace( /\r\n/g, '\n' ).replace( /\r/g, '\n' ).trim();
 
-								// Save .txt before audio generation
-								const txtPath: string = this._library.pathFor( targetSlot.bandKey, targetSlot.themeKey, index, 'txt' );
-								await fs.writeFile( txtPath, normalizedTitle + '\n\n' + normalizedLyrics );
+							// Save .txt before audio generation
+							const txtPath: string = this._library.pathFor( targetSlot.bandKey, targetSlot.themeKey, index, 'txt' );
+							await fs.writeFile( txtPath, normalizedTitle + '\n\n' + normalizedLyrics );
 
-								// Enqueue audio generation without blocking the loop
-								const audioKey: string = `${ targetSlot.bandKey }_${ targetSlot.themeKey }_${ index }`;
-								this._plannedKeys.add( audioKey );
-								this._audioQueue.run( audioKey, async () => {
-									try {
-										await this._generateAudioForIndex( targetSlot, index, normalizedTitle, normalizedLyrics );
-										this._onSongReady();
-									} finally {
-										this._plannedKeys.delete( audioKey );
-									}
-								} ).catch( ( _error: unknown ) => {} );
-								returnValue = audioKey;
-							}
-						} else {
-							// Instrumental: enqueue audio directly (no .txt, no LLM song)
+							// Enqueue audio generation without blocking the loop
 							const audioKey: string = `${ targetSlot.bandKey }_${ targetSlot.themeKey }_${ index }`;
 							this._plannedKeys.add( audioKey );
 							this._audioQueue.run( audioKey, async () => {
 								try {
-									await this._generateAudioForIndex( targetSlot, index );
+									await this._generateAudioForIndex( targetSlot, index, normalizedTitle, normalizedLyrics );
+									this._onSongReady();
+								} finally {
+									this._plannedKeys.delete( audioKey );
+								}
+							} ).catch( ( _error: unknown ) => {} );
+							returnValue = audioKey;
+						} else {
+							// Instrumental: get title via LLM, then enqueue audio (no .txt, no lyrics)
+							const llmKey: string = `llm_song_${ targetSlot.bandKey }_${ targetSlot.themeKey }_${ index }`;
+							const llmDuration: number = targetSlot.audioDuration ?? config.generation.audioDuration;
+							const song: LlmSong = await this._llmQueue.run<LlmSong>( llmKey, async () => {
+								const llm: LlmClient = this._llmFactory( config.text, this._fetchImpl );
+								return llm.song( band.prompt, band.language ?? Keys.defaultLanguage, undefined, llmDuration );
+							} );
+
+							// Enqueue audio generation without blocking the loop
+							const audioKey: string = `${ targetSlot.bandKey }_${ targetSlot.themeKey }_${ index }`;
+							this._plannedKeys.add( audioKey );
+							this._audioQueue.run( audioKey, async () => {
+								try {
+									await this._generateAudioForIndex( targetSlot, index, song.title );
 									this._onSongReady();
 								} finally {
 									this._plannedKeys.delete( audioKey );
@@ -308,7 +311,7 @@ export class Generator {
 				const bkJobKey: string = `bandName_${ slot.bandKey }`;
 				bandName = await this._llmQueue.run<string>( bkJobKey, async () => {
 					const llm: LlmClient = this._llmFactory( config.text, this._fetchImpl );
-					const generatedName: string = await llm.bandName( band.prompt, band.language );
+					const generatedName: string = await llm.bandName( band.prompt, band.language ?? Keys.defaultLanguage );
 					await this._configStore.setBandName( band, generatedName );
 					return generatedName;
 				} );
@@ -347,14 +350,14 @@ export class Generator {
 			if( !failureMessage ) {
 				// Build audio request
 				const audioLyrics: Undefinedable<string> = lyrics;
-				const requestTitle: string = title ?? `Track ${ index }`;
+				const requestTitle: string = title!;
 				const duration: number = slot.audioDuration ?? config.generation.audioDuration;
 				const seed: number = Math.floor( Math.random() * 0x100000000 );
 				const audioClient: AudioClient = this._audioFactory( config.audio, this._fetchImpl );
 				const audioRequest: AceStepRequest = {
 					prompt: band.prompt + '. Title: "' + requestTitle + '"',
 					lyrics: audioLyrics,
-					vocalLanguage: band.language,
+					vocalLanguage: audioLyrics ? ( band.language ?? Keys.defaultLanguage ) : undefined,
 					audioDuration: duration,
 					inferenceSteps: config.generation.inferenceSteps,
 					seed: seed,

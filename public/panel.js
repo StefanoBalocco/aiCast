@@ -67,7 +67,10 @@ function _decorate() {
 			label: b.bandName || b.prompt || ( 'Band ' + b.bandKey.substring( 0, 8 ) ),
 			selected: b.bandKey === theme.band
 		} ) );
-		theme.plays = _lookupPlays( theme, cfg, status );
+		const slot = _lookupSlot( theme, cfg, status );
+		theme.plays = slot.plays;
+		theme.ribbonLive = slot.live;
+		theme.ribbonNext = slot.next;
 		theme.audioDurationPlaceholder = cfg.generation.audioDuration;
 	}
 
@@ -111,22 +114,31 @@ function _refreshPlays() {
 	const cL1 = cfg.themes.length;
 	for( let iL1 = 0; iL1 < cL1; iL1++ ) {
 		const theme = cfg.themes[ iL1 ];
-		theme.plays = _lookupPlays( theme, cfg, status );
+		const slot = _lookupSlot( theme, cfg, status );
+		theme.plays = slot.plays;
+		theme.ribbonLive = slot.live;
+		theme.ribbonNext = slot.next;
 	}
 
 	m.set( 'config', cfg, false );
 }
 
-function _lookupPlays( theme, cfg, status ) {
-	const band = cfg.bands.find( ( b ) => b.bandKey === theme.band );
-	if( !band ) return 0;
-
-	const match = status.counts.find( ( c ) => c.prompt === band.prompt && c.language === band.language );
-	if( !match || !Array.isArray( match.slots ) ) return 0;
-
-	const slotName = !theme.prompt || '' === theme.prompt.trim() ? '[instrumental]' : theme.prompt;
-	const slot = match.slots.find( ( s ) => s.name === slotName );
-	return slot ? slot.plays : 0;
+function _lookupSlot( theme, cfg, status ) {
+	let returnValue = { plays: 0, live: false, next: false };
+	if( status ) {
+		const band = cfg.bands.find( ( b ) => b.bandKey === theme.band );
+		if( band ) {
+			const match = status.counts.find( ( c ) => c.prompt === band.prompt && c.language === band.language );
+			if( match ) {
+				const slotName = !theme.prompt || '' === theme.prompt.trim() ? '[instrumental]' : theme.prompt;
+				const slot = match.slots.find( ( s ) => s.name === slotName );
+				if( slot ) {
+					returnValue = slot;
+				}
+			}
+		}
+	}
+	return returnValue;
 }
 
 // ────── Save ──────
@@ -379,6 +391,24 @@ async function resetAll() {
 	}
 }
 
+async function resetTotalPlays() {
+	if( !confirm( 'Reset songs played counter?' ) ) return;
+	try {
+		const resp = await fetch( '/api/totalplays/reset', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( {} )
+		} );
+		if( resp.ok ) {
+			await poll();
+		} else {
+			console.error( 'Reset failed' );
+		}
+	} catch( e ) {
+		console.error( 'Reset failed', e );
+	}
+}
+
 // ────── Drag to Reorder ──────
 
 let _dragSourceIdx = null;
@@ -423,7 +453,7 @@ function _onDrop( e ) {
 	_dragSourceIdx = null;
 }
 
-function _onDragEnd( e ) {
+function _onDragEnd() {
 	_dragSourceIdx = null;
 }
 
@@ -541,6 +571,8 @@ m.handlersPermanentAdd( '#app', 'click', ( e ) => {
 		}
 	} else if( 'resetAll' === action ) {
 		resetAll();
+	} else if( 'resetTotalPlays' === action ) {
+		resetTotalPlays();
 	}
 } );
 
@@ -588,11 +620,11 @@ function copyStream() {
 
 // ────── Hooks ──────
 
-m.hooksInitAddPre( ( data ) => {
+m.hooksInitAddPre( () => {
 	load();
 } );
 
-m.hooksRenderAddPost( ( cur, prev ) => {
+m.hooksRenderAddPost( () => {
 	// Keep select values in sync with config
 	const cfg = m.get( 'config' );
 	if( !cfg ) return;

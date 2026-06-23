@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
 import { Scheduler } from './scheduler.js';
+import { Keys } from './keys.js';
 import { LlmClient } from './llm.js';
 import { AudioClientFactory } from './acestep.js';
 import { AudioEncoding } from './encode.js';
@@ -181,13 +182,13 @@ export class Generator {
                 if (undefined !== targetSlot) {
                     const band = this._configStore.entryForBandKey(targetSlot.bandKey);
                     if (band) {
-                        Log.line('generator', `generating "${band.prompt}" (${band.language}), prompt=${targetSlot.prompt ?? '[instrumental]'}`);
+                        Log.line('generator', `generating "${band.prompt}" (${band.language ?? Keys.defaultLanguage}), prompt=${targetSlot.prompt ?? '[instrumental]'}`);
                         let bandName = this._configStore.bandNameOf(targetSlot.bandKey) ?? '';
                         if (!bandName) {
                             const bkJobKey = `bandName_${targetSlot.bandKey}`;
                             bandName = await this._llmQueue.run(bkJobKey, async () => {
                                 const llm = this._llmFactory(config.text, this._fetchImpl);
-                                const generatedName = await llm.bandName(band.prompt, band.language);
+                                const generatedName = await llm.bandName(band.prompt, band.language ?? Keys.defaultLanguage);
                                 await this._configStore.setBandName(band, generatedName);
                                 return generatedName;
                             });
@@ -199,36 +200,37 @@ export class Generator {
                             const llmDuration = targetSlot.audioDuration ?? config.generation.audioDuration;
                             const song = await this._llmQueue.run(llmKey, async () => {
                                 const llm = this._llmFactory(config.text, this._fetchImpl);
-                                return llm.song(band.prompt, band.language, targetSlot.prompt, llmDuration);
+                                return llm.song(band.prompt, band.language ?? Keys.defaultLanguage, targetSlot.prompt, llmDuration);
                             });
-                            if (undefined === song.lyrics || !song.lyrics.trim()) {
-                                failureMessage = 'Lyrical song returned title-only response, retrying later';
-                            }
-                            else {
-                                const normalizedTitle = song.title.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
-                                const normalizedLyrics = song.lyrics.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
-                                const txtPath = this._library.pathFor(targetSlot.bandKey, targetSlot.themeKey, index, 'txt');
-                                await fs.writeFile(txtPath, normalizedTitle + '\n\n' + normalizedLyrics);
-                                const audioKey = `${targetSlot.bandKey}_${targetSlot.themeKey}_${index}`;
-                                this._plannedKeys.add(audioKey);
-                                this._audioQueue.run(audioKey, async () => {
-                                    try {
-                                        await this._generateAudioForIndex(targetSlot, index, normalizedTitle, normalizedLyrics);
-                                        this._onSongReady();
-                                    }
-                                    finally {
-                                        this._plannedKeys.delete(audioKey);
-                                    }
-                                }).catch((_error) => { });
-                                returnValue = audioKey;
-                            }
-                        }
-                        else {
+                            const normalizedTitle = song.title.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+                            const normalizedLyrics = song.lyrics.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+                            const txtPath = this._library.pathFor(targetSlot.bandKey, targetSlot.themeKey, index, 'txt');
+                            await fs.writeFile(txtPath, normalizedTitle + '\n\n' + normalizedLyrics);
                             const audioKey = `${targetSlot.bandKey}_${targetSlot.themeKey}_${index}`;
                             this._plannedKeys.add(audioKey);
                             this._audioQueue.run(audioKey, async () => {
                                 try {
-                                    await this._generateAudioForIndex(targetSlot, index);
+                                    await this._generateAudioForIndex(targetSlot, index, normalizedTitle, normalizedLyrics);
+                                    this._onSongReady();
+                                }
+                                finally {
+                                    this._plannedKeys.delete(audioKey);
+                                }
+                            }).catch((_error) => { });
+                            returnValue = audioKey;
+                        }
+                        else {
+                            const llmKey = `llm_song_${targetSlot.bandKey}_${targetSlot.themeKey}_${index}`;
+                            const llmDuration = targetSlot.audioDuration ?? config.generation.audioDuration;
+                            const song = await this._llmQueue.run(llmKey, async () => {
+                                const llm = this._llmFactory(config.text, this._fetchImpl);
+                                return llm.song(band.prompt, band.language ?? Keys.defaultLanguage, undefined, llmDuration);
+                            });
+                            const audioKey = `${targetSlot.bandKey}_${targetSlot.themeKey}_${index}`;
+                            this._plannedKeys.add(audioKey);
+                            this._audioQueue.run(audioKey, async () => {
+                                try {
+                                    await this._generateAudioForIndex(targetSlot, index, song.title);
                                     this._onSongReady();
                                 }
                                 finally {
@@ -259,7 +261,7 @@ export class Generator {
                 const bkJobKey = `bandName_${slot.bandKey}`;
                 bandName = await this._llmQueue.run(bkJobKey, async () => {
                     const llm = this._llmFactory(config.text, this._fetchImpl);
-                    const generatedName = await llm.bandName(band.prompt, band.language);
+                    const generatedName = await llm.bandName(band.prompt, band.language ?? Keys.defaultLanguage);
                     await this._configStore.setBandName(band, generatedName);
                     return generatedName;
                 });
@@ -292,14 +294,14 @@ export class Generator {
             }
             if (!failureMessage) {
                 const audioLyrics = lyrics;
-                const requestTitle = title ?? `Track ${index}`;
+                const requestTitle = title;
                 const duration = slot.audioDuration ?? config.generation.audioDuration;
                 const seed = Math.floor(Math.random() * 0x100000000);
                 const audioClient = this._audioFactory(config.audio, this._fetchImpl);
                 const audioRequest = {
                     prompt: band.prompt + '. Title: "' + requestTitle + '"',
                     lyrics: audioLyrics,
-                    vocalLanguage: band.language,
+                    vocalLanguage: audioLyrics ? (band.language ?? Keys.defaultLanguage) : undefined,
                     audioDuration: duration,
                     inferenceSteps: config.generation.inferenceSteps,
                     seed: seed,

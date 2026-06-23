@@ -46,3 +46,11 @@ test( 'Keys.themeKey is case insensitive', ( t ) => {
 	const key2: string = Keys.themeKey( 'RAIN' );
 	t.is( key1, key2 );
 } );
+
+test( 'Keys.bandKey with undefined or empty language equals key for en', ( t ) => {
+	const keyUndefined: string = Keys.bandKey( 'test', undefined );
+	const keyEmpty: string = Keys.bandKey( 'test', '' );
+	const keyEn: string = Keys.bandKey( 'test', 'en' );
+	t.is( keyUndefined, keyEn );
+	t.is( keyEmpty, keyEn );
+} );

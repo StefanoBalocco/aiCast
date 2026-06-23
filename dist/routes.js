@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { ConfigStore } from './config.js';
 import { Keys } from './keys.js';
+import { Scheduler } from './scheduler.js';
 import { html } from 'hono/html';
 import { Log } from './log.js';
 import { LlmClient } from './llm.js';
@@ -82,7 +83,7 @@ export class Routes {
                     if (0 === prompt.length) {
                         errors.push(`bands[${iL1}].prompt must be a non-empty string`);
                     }
-                    if (!/^[a-z]{2}$/.test(language)) {
+                    if (language && !/^[a-z]{2}$/.test(language)) {
                         errors.push(`bands[${iL1}].language must be exactly 2 ISO 639-1 letters`);
                     }
                     if (0 === errors.length) {
@@ -99,7 +100,10 @@ export class Routes {
                                 finalName = existing.bandName;
                             }
                         }
-                        const band = { prompt, language, bandName: finalName, comment };
+                        const band = { prompt, bandName: finalName, comment };
+                        if ('' !== language) {
+                            band.language = language;
+                        }
                         newBands.push(band);
                         if (undefined !== submittedBandKey && submittedBandKey !== computedKey && existingByKey.has(submittedBandKey)) {
                             oldToNewKey.set(submittedBandKey, computedKey);
@@ -117,7 +121,7 @@ export class Routes {
                             try {
                                 const generatedName = await deps.llmQueue.run(`bandName_putBands_${iL1}`, async () => {
                                     const llm = new LlmClient(config.text, deps.fetchImpl);
-                                    return llm.bandName(band.prompt, band.language);
+                                    return llm.bandName(band.prompt, band.language ?? Keys.defaultLanguage);
                                 });
                                 band.bandName = generatedName;
                             }
@@ -282,6 +286,13 @@ export class Routes {
                     if (undefined !== textRaw.temperature) {
                         newText.temperature = textRaw.temperature;
                     }
+                    const reRaw = textRaw.reasoningEffort;
+                    if ('string' === typeof reRaw) {
+                        const trimmed = reRaw.trim();
+                        if ('' !== trimmed) {
+                            newText.reasoningEffort = trimmed;
+                        }
+                    }
                     configToSave.text = newText;
                 }
                 if (undefined !== bodyObj.generation && 'object' === typeof bodyObj.generation && null !== bodyObj.generation) {
@@ -394,9 +405,22 @@ export class Routes {
             }
             return returnValue;
         });
+        app.post('/api/totalplays/reset', async (_c) => {
+            await deps.stateStore.resetTotalPlays();
+            return new Response(null, { status: 204 });
+        });
         app.get('/api/status', async (c) => {
             const readyCount = await deps.generator.readyCount();
             const config = deps.configStore.config;
+            const current = deps.broadcaster.current;
+            const activeSlots = Scheduler.activeSlots(config);
+            let nextSlot;
+            if (null !== current) {
+                const curIdx = activeSlots.findIndex((slot) => ((slot.bandKey === current.bandKey) && (slot.themeKey === current.themeKey)));
+                if ((-1 !== curIdx) && (1 < activeSlots.length)) {
+                    nextSlot = activeSlots[(curIdx + 1) % activeSlots.length];
+                }
+            }
             const counts = [];
             const cL1 = config.bands.length;
             for (let iL1 = 0; iL1 < cL1; iL1++) {
@@ -412,7 +436,9 @@ export class Routes {
                         slots.push({
                             name: displayName,
                             plays: deps.stateStore.slotPlays(bKey, tKey),
-                            enabled: theme.enabled
+                            enabled: theme.enabled,
+                            live: ((null !== current) && (current.bandKey === bKey) && (current.themeKey === tKey)),
+                            next: ((undefined !== nextSlot) && (nextSlot.bandKey === bKey) && (nextSlot.themeKey === tKey))
                         });
                     }
                 }
@@ -429,6 +455,7 @@ export class Routes {
                 current: deps.broadcaster.current,
                 readyCount,
                 generating: deps.generator.generating,
+                totalPlays: deps.stateStore.totalPlays,
                 counts
             });
         });
@@ -478,6 +505,10 @@ export class Routes {
 				</div>
 				<div data-tdal-condition="status/generating">
 					<span class="spinner"></span>
+				</div>
+				<div>
+					Songs played: <span data-tdal-content="status/totalPlays | STRING:0"></span>
+					<button data-action="resetTotalPlays" title="Reset songs played">↻</button>
 				</div>
 				<div>
 					<a data-tdal-attributes="href streamUrl" data-tdal-content="streamUrl"></a>
@@ -533,8 +564,10 @@ export class Routes {
 									</button>
 								</td>
 								<td data-tdal-content="row/plays"></td>
-								<td>
-										<button data-action="resetTheme" title="Reset play counter">↻</button>
+								<td class="theme-actions">
+									<span class="ribbon ribbon-live" data-tdal-condition="row/ribbonLive"><span>live now</span></span>
+									<span class="ribbon ribbon-next" data-tdal-condition="row/ribbonNext"><span>next</span></span>
+									<button data-action="resetTheme" title="Reset play counter">↻</button>
 									<button data-action="removeTheme">✕</button>
 								</td>
 							</tr>
@@ -605,6 +638,7 @@ export class Routes {
 						<label>Text URL: <input type="text" data-path="config/text/url" data-tdal-attributes="value config/text/url"></label>
 						<label>API Key: <input type="password" data-path="config/text/apiKey" data-tdal-attributes="value config/text/apiKey"></label>
 						<label>Model: <input type="text" data-path="config/text/model" data-tdal-attributes="value config/text/model"></label>
+						<label>Reasoning effort: <input type="text" data-path="config/text/reasoningEffort" data-tdal-attributes="value config/text/reasoningEffort"></label>
 					</div>
 					<button class="save" data-action="saveSettings" data-tdal-attributes="disabled? savingSettings">Save Endpoints</button>
 					<span data-tdal-condition="savingSettings" class="spinner"></span>

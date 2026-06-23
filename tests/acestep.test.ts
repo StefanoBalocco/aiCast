@@ -323,3 +323,43 @@ test( 'AceStepCppClient rejects when job status is failed', async ( t ) => {
 	const error: Undefinedable<{ message: string }> = await t.throwsAsync( client.generate( baseRequest ) );
 	t.true( null !== error && error.message.includes( 'failed' ) );
 } );
+
+test( 'AceStepClient omits vocal_language from payload when vocalLanguage is undefined', async ( t ) => {
+	const { fakeFetch, calls } = makeQueuedFetch( nativeHappyQueue() );
+	const client: AceStepClient = new AceStepClient( nativeConfig, fakeFetch, noopSleep );
+	const requestWithoutLanguage: AceStepRequest = { ...baseRequest, vocalLanguage: undefined };
+	await client.generate( requestWithoutLanguage );
+
+	const body = calls[ 0 ].body as Record<string, unknown>;
+	t.false( 'vocal_language' in body );
+} );
+
+test( 'AceStepClient includes vocal_language in payload when vocalLanguage is defined', async ( t ) => {
+	const { fakeFetch, calls } = makeQueuedFetch( nativeHappyQueue() );
+	const client: AceStepClient = new AceStepClient( nativeConfig, fakeFetch, noopSleep );
+	await client.generate( baseRequest );
+
+	const body = calls[ 0 ].body as Record<string, unknown>;
+	t.true( 'vocal_language' in body );
+	t.is( body[ 'vocal_language' ], 'en' );
+} );
+
+test( 'AceStepCppClient omits vocal_language from payload when vocalLanguage is undefined', async ( t ) => {
+	const { fakeFetch, calls } = makeQueuedFetch( cppHappyQueue() );
+	const client: AceStepCppClient = new AceStepCppClient( cppConfig, fakeFetch, noopSleep );
+	const requestWithoutLanguage: AceStepRequest = { ...baseRequest, vocalLanguage: undefined };
+	await client.generate( requestWithoutLanguage );
+
+	const body = calls[ 0 ].body as Record<string, unknown>;
+	t.false( 'vocal_language' in body );
+} );
+
+test( 'AceStepCppClient includes vocal_language in payload when vocalLanguage is defined', async ( t ) => {
+	const { fakeFetch, calls } = makeQueuedFetch( cppHappyQueue() );
+	const client: AceStepCppClient = new AceStepCppClient( cppConfig, fakeFetch, noopSleep );
+	await client.generate( baseRequest );
+
+	const body = calls[ 0 ].body as Record<string, unknown>;
+	t.true( 'vocal_language' in body );
+	t.is( body[ 'vocal_language' ], 'en' );
+} );

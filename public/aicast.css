@@ -238,3 +238,43 @@ button:disabled {
 	z-index: 10;
 	cursor: not-allowed;
 }
+
+.theme-actions {
+	position: relative;
+}
+
+.ribbon {
+	position: absolute;
+	top: -1px;
+	right: -1px;
+	width: 78px;
+	height: 78px;
+	overflow: hidden;
+	pointer-events: none;
+	z-index: 5;
+}
+
+.ribbon > span {
+	position: absolute;
+	display: block;
+	width: 116px;
+	padding: 3px 0;
+	left: -13px;
+	top: 16px;
+	transform: rotate( 45deg );
+	text-align: center;
+	font-size: 0.58rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--bg);
+	box-shadow: 0 1px 3px rgba( 0, 0, 0, 0.4 );
+}
+
+.ribbon-live > span {
+	background: var(--red);
+}
+
+.ribbon-next > span {
+	background: var(--amber);
+}

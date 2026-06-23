@@ -11,11 +11,13 @@ export class StateStore {
 	private _path: string;
 	private _entries: Record<string, StateEntry>;
 	private _playCursor: Undefinedable<PlayCursor>;
+	private _totalPlays: number;
 
 	public constructor( path: string ) {
 		this._path = path;
 		this._entries = {};
 		this._playCursor = undefined;
+		this._totalPlays = 0;
 	}
 
 	public async load(): Promise<void> {
@@ -24,7 +26,7 @@ export class StateStore {
 			const content: string = await fs.readFile( this._path, 'utf8' );
 			const data: unknown = JSON.parse( content );
 			if( 'object' === typeof data && null !== data ) {
-				const typed: { entries?: Record<string, StateEntry>; playCursor?: unknown } = data as { entries?: Record<string, StateEntry>; playCursor?: unknown };
+				const typed: { entries?: Record<string, StateEntry>; playCursor?: unknown; totalPlays?: unknown } = data as { entries?: Record<string, StateEntry>; playCursor?: unknown; totalPlays?: unknown };
 
 				if( 'object' === typeof typed.entries && null !== typed.entries ) {
 					this._entries = typed.entries;
@@ -48,14 +50,22 @@ export class StateStore {
 				} else {
 					this._playCursor = undefined;
 				}
+
+				if( 'number' === typeof typed.totalPlays && typed.totalPlays >= 0 ) {
+					this._totalPlays = typed.totalPlays;
+				} else {
+					this._totalPlays = 0;
+				}
 			} else {
 				this._entries = {};
 				this._playCursor = undefined;
+				this._totalPlays = 0;
 			}
 		} catch( error: unknown ) {
 			// file missing or unreadable, start with empty entries
 			this._entries = {};
 			this._playCursor = undefined;
+			this._totalPlays = 0;
 		}
 		return returnValue;
 	}
@@ -145,6 +155,20 @@ export class StateStore {
 		await this._sync();
 	}
 
+	public get totalPlays(): number {
+		return this._totalPlays;
+	}
+
+	public async incrementTotalPlays(): Promise<void> {
+		this._totalPlays = this._totalPlays + 1;
+		await this._sync();
+	}
+
+	public async resetTotalPlays(): Promise<void> {
+		this._totalPlays = 0;
+		await this._sync();
+	}
+
 	private _ensure( bKey: string ): StateEntry {
 		let returnValue: StateEntry = this._entries[ bKey ];
 		if( undefined === returnValue ) {
@@ -158,7 +182,7 @@ export class StateStore {
 
 	private async _sync(): Promise<void> {
 		const tmpPath: string = this._path + '.tmp';
-		const serializable: { entries: Record<string, StateEntry>; playCursor?: PlayCursor } = { entries: this._entries };
+		const serializable: { entries: Record<string, StateEntry>; playCursor?: PlayCursor; totalPlays: number } = { entries: this._entries, totalPlays: this._totalPlays };
 		if( undefined !== this._playCursor ) {
 			serializable.playCursor = this._playCursor;
 		}

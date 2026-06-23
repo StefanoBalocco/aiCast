@@ -314,25 +314,47 @@ test('validate accepts undefined temperature', (t) => {
     const errors = ConfigStore.validate(config);
     t.false(errors.some((e) => e.includes('temperature')));
 });
-test('load persists defaults when existing config is invalid', async (t) => {
+test('load rejects invalid config and leaves file unchanged', async (t) => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-inv-'));
     try {
         const configPath = path.join(tmpDir, 'config.json');
-        await fs.writeFile(configPath, JSON.stringify({ stationName: '', dataDir: '' }, null, '\t'));
+        const invalidContent = JSON.stringify({ stationName: '', dataDir: '' }, null, '\t');
+        await fs.writeFile(configPath, invalidContent);
         const store = new ConfigStore(configPath);
-        await store.load();
-        const defaults = ConfigStore.defaultConfig();
-        t.is(store.config.stationName, defaults.stationName);
-        t.is(store.config.dataDir, defaults.dataDir);
-        t.is(store.config.listen.host, defaults.listen.host);
-        t.is(store.config.listen.port, defaults.listen.port);
-        const content = await fs.readFile(configPath, 'utf8');
-        const persisted = JSON.parse(content);
-        t.is(persisted.stationName, defaults.stationName);
-        t.is(persisted.dataDir, defaults.dataDir);
+        await t.throwsAsync(() => store.load());
+        const onDiskContent = await fs.readFile(configPath, 'utf8');
+        t.is(onDiskContent, invalidContent);
     }
     finally {
         await fs.rm(tmpDir, { recursive: true });
     }
+});
+test('defaultConfig has reasoningEffort set to high', (t) => {
+    const config = ConfigStore.defaultConfig();
+    t.is(config.text.reasoningEffort, 'high');
+});
+test('validate accepts string reasoningEffort', (t) => {
+    const config = ConfigStore.defaultConfig();
+    config.text.reasoningEffort = 'medium';
+    const errors = ConfigStore.validate(config);
+    t.false(errors.some((e) => e.includes('reasoningEffort')));
+});
+test('validate rejects non-string reasoningEffort', (t) => {
+    const config = ConfigStore.defaultConfig();
+    const raw = { ...config, text: { ...config.text, reasoningEffort: 123 } };
+    const errors = ConfigStore.validate(raw);
+    t.true(errors.some((e) => e.includes('reasoningEffort')));
+});
+test('validate accepts band with no language field', (t) => {
+    const config = ConfigStore.defaultConfig();
+    config.bands = [{ prompt: 'test', bandName: '', comment: '' }];
+    const errors = ConfigStore.validate(config);
+    t.false(errors.some((e) => e.includes('language')));
+});
+test('validate rejects band with malformed language', (t) => {
+    const config = ConfigStore.defaultConfig();
+    config.bands = [{ prompt: 'test', language: 'x', bandName: '', comment: '' }];
+    const errors = ConfigStore.validate(config);
+    t.true(errors.some((e) => e.includes('language')));
 });
 //# sourceMappingURL=config.test.js.map

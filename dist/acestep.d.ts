@@ -3,7 +3,7 @@ import type { Undefinedable } from './types.js';
 export interface AceStepRequest {
     prompt: string;
     lyrics: Undefinedable<string>;
-    vocalLanguage: string;
+    vocalLanguage?: string;
     audioDuration: Undefinedable<number>;
     inferenceSteps: number;
     seed: number;

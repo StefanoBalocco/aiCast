@@ -14,10 +14,10 @@ export class LlmClient {
         const cL1 = lines.length;
         for (let iL1 = 0; iL1 < cL1; iL1++) {
             const line = lines[iL1];
-            const match = line.match(/^\s*TITLE:\s*(.+)$/i);
+            const match = line.match(/^\s*TITLE:\s*(.+?)\s*$/i);
             if (null !== match) {
                 titleIndex = iL1;
-                let title = match[1].trim();
+                let title = match[1];
                 if (('"' === title[0] && '"' === title[title.length - 1]) || ("'" === title[0] && "'" === title[title.length - 1])) {
                     title = title.slice(1, -1);
                 }
@@ -86,7 +86,8 @@ export class LlmClient {
                 { role: 'system', content: system },
                 { role: 'user', content: user }
             ],
-            temperature
+            temperature,
+            reasoning_effort: this._config.reasoningEffort
         };
         const headers = {
             'Content-Type': 'application/json'
@@ -94,7 +95,8 @@ export class LlmClient {
         if ('' !== this._config.apiKey) {
             headers['Authorization'] = `Bearer ${this._config.apiKey}`;
         }
-        Log.line('llm', `request POST ${url} model=${this._config.model} temperature=${temperature}`);
+        const reasoningEffortLog = undefined !== this._config.reasoningEffort ? ` reasoningEffort=${this._config.reasoningEffort}` : '';
+        Log.line('llm', `request POST ${url} model=${this._config.model} temperature=${temperature}${reasoningEffortLog}`);
         const response = await this._fetch(url, {
             method: 'POST',
             headers: headers,

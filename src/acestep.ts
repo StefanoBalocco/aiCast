@@ -5,7 +5,7 @@ import { Log } from './log.js';
 export interface AceStepRequest {
 	prompt: string;
 	lyrics: Undefinedable<string>;
-	vocalLanguage: string;
+	vocalLanguage?: string;
 	audioDuration: Undefinedable<number>;
 	inferenceSteps: number;
 	seed: number;
@@ -151,7 +151,7 @@ export class AceStepClient implements AudioClient {
 		const payload: {
 			prompt: string;
 			lyrics: string;
-			vocal_language: string;
+			vocal_language?: string;
 			audio_duration?: number;
 			inference_steps: number;
 			audio_format: string;
@@ -291,7 +291,7 @@ export class AceStepCppClient implements AudioClient {
 		const payload: {
 			caption: string;
 			lyrics: string;
-			vocal_language: string;
+			vocal_language?: string;
 			duration?: number;
 			inference_steps: number;
 			output_format: string;

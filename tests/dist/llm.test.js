@@ -154,4 +154,52 @@ test('LlmClient does not send Authorization header when apiKey is empty', async 
     await client.bandName('dark pop', 'en');
     t.false('Authorization' in headers);
 });
+test('LlmClient includes reasoning_effort in request when configured', async (t) => {
+    const config = {
+        url: 'http://localhost:8080/api/v1',
+        apiKey: 'test-key',
+        model: 'gpt-4',
+        reasoningEffort: 'high'
+    };
+    let capturedBody = null;
+    const fakeFetch = async (_url, init) => {
+        if (init?.body) {
+            capturedBody = JSON.parse(init.body.toString());
+        }
+        return new Response(JSON.stringify({
+            choices: [{ message: { content: 'Test Band' } }]
+        }), { status: 200 });
+    };
+    const client = new LlmClient(config, fakeFetch);
+    await client.bandName('dark pop', 'en');
+    t.true(null !== capturedBody);
+    const body = capturedBody;
+    t.is(body.reasoning_effort, 'high');
+});
+test('LlmClient omits reasoning_effort from request when undefined', async (t) => {
+    const config = {
+        url: 'http://localhost:8080/api/v1',
+        apiKey: 'test-key',
+        model: 'gpt-4'
+    };
+    let capturedBody = null;
+    const fakeFetch = async (_url, init) => {
+        if (init?.body) {
+            capturedBody = JSON.parse(init.body.toString());
+        }
+        return new Response(JSON.stringify({
+            choices: [{ message: { content: 'Test Band' } }]
+        }), { status: 200 });
+    };
+    const client = new LlmClient(config, fakeFetch);
+    await client.bandName('dark pop', 'en');
+    t.true(null !== capturedBody);
+    const body = capturedBody;
+    t.false('reasoning_effort' in body);
+});
+test('songFromResponse parses title with lazy regex stripping trailing spaces', (t) => {
+    const response = 'TITLE: My Song   \n[verse]\nLyrics';
+    const song = LlmClient.songFromResponse(response, true);
+    t.is(song.title, 'My Song');
+});
 //# sourceMappingURL=llm.test.js.map

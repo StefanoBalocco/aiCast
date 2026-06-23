@@ -37,4 +37,11 @@ test('Keys.themeKey is case insensitive', (t) => {
     const key2 = Keys.themeKey('RAIN');
     t.is(key1, key2);
 });
+test('Keys.bandKey with undefined or empty language equals key for en', (t) => {
+    const keyUndefined = Keys.bandKey('test', undefined);
+    const keyEmpty = Keys.bandKey('test', '');
+    const keyEn = Keys.bandKey('test', 'en');
+    t.is(keyUndefined, keyEn);
+    t.is(keyEmpty, keyEn);
+});
 //# sourceMappingURL=keys.test.js.map

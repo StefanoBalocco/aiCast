@@ -18,7 +18,7 @@ export class ConfigStore {
             bands: [],
             themes: [],
             audio: { url: 'http://localhost:8001', apiKey: '', api: 'acestep' },
-            text: { url: 'http://localhost:8080/api/v1', apiKey: '', model: '' },
+            text: { url: 'http://localhost:8080/api/v1', apiKey: '', model: '', reasoningEffort: 'high' },
             generation: {
                 audioDuration: 180,
                 inferenceSteps: 8,
@@ -78,22 +78,21 @@ export class ConfigStore {
                 for (let iL1 = 0; iL1 < bands.length; iL1++) {
                     const band = bands[iL1];
                     if ('string' === typeof band.prompt && 0 !== band.prompt.trim().length) {
-                        if ('string' === typeof band.language && /^[a-z]{2}$/i.test(band.language)) {
-                            if ('string' !== typeof band.bandName) {
-                                errors.push(`bands[${iL1}].bandName must be a string`);
-                            }
-                            if ('string' !== typeof band.comment) {
-                                errors.push(`bands[${iL1}].comment must be a string`);
-                            }
-                            const bKey = Keys.bandKey(band.prompt, band.language);
-                            if (seenBandKeys.has(bKey)) {
-                                errors.push(`duplicate bandKey for prompt "${band.prompt}", language "${band.language}"`);
-                            }
-                            seenBandKeys.add(bKey);
+                        if ('string' !== typeof band.bandName) {
+                            errors.push(`bands[${iL1}].bandName must be a string`);
                         }
-                        else {
+                        if ('string' !== typeof band.comment) {
+                            errors.push(`bands[${iL1}].comment must be a string`);
+                        }
+                        const language = band.language;
+                        if (language && !/^[a-z]{2}$/i.test(language)) {
                             errors.push(`bands[${iL1}].language must be exactly 2 ISO 639-1 letters`);
                         }
+                        const bKey = Keys.bandKey(band.prompt, language);
+                        if (seenBandKeys.has(bKey)) {
+                            errors.push(`duplicate bandKey for prompt "${band.prompt}", language "${language ?? Keys.defaultLanguage}"`);
+                        }
+                        seenBandKeys.add(bKey);
                     }
                     else {
                         errors.push(`bands[${iL1}].prompt must be a non-empty string`);
@@ -164,6 +163,9 @@ export class ConfigStore {
                         }
                     }
                 }
+                if (undefined !== text.reasoningEffort && 'string' !== typeof text.reasoningEffort) {
+                    errors.push('text.reasoningEffort must be a string');
+                }
             }
             if ('object' !== typeof config.generation || null === config.generation) {
                 errors.push('generation must be an object');
@@ -195,24 +197,46 @@ export class ConfigStore {
         return this._config;
     }
     async load() {
+        let fileContent;
+        let readError;
         try {
-            const content = await fs.readFile(this._path, 'utf8');
-            const loaded = JSON.parse(content);
-            const errors = ConfigStore.validate(loaded);
-            if (0 === errors.length) {
-                this._config = loaded;
-            }
-            else {
-                console.error(`Invalid config file at ${this._path}:`, errors);
-                this._config = ConfigStore.defaultConfig();
-                await this.save(this._config);
-            }
+            fileContent = await fs.readFile(this._path, 'utf8');
         }
         catch (error) {
+            readError = error;
+        }
+        if (undefined !== fileContent) {
+            let loaded;
+            let parseError;
+            try {
+                loaded = JSON.parse(fileContent);
+            }
+            catch (error) {
+                parseError = error instanceof Error ? error : new Error(String(error));
+            }
+            if (undefined === parseError) {
+                const errors = ConfigStore.validate(loaded);
+                if (0 === errors.length) {
+                    this._config = loaded;
+                    this._reindex();
+                }
+                else {
+                    throw new Error(`Invalid config file at ${this._path}:\n${errors.join('\n')}`);
+                }
+            }
+            else {
+                throw new Error(`Invalid JSON in config file at ${this._path}: ${parseError.message}`);
+            }
+        }
+        else if (undefined !== readError && 'ENOENT' === readError.code) {
             this._config = ConfigStore.defaultConfig();
             await this.save(this._config);
+            this._reindex();
         }
-        this._reindex();
+        else {
+            const message = undefined !== readError ? readError.message : 'unknown error';
+            throw new Error(`Cannot read config file at ${this._path}: ${message}`);
+        }
     }
     async save(config) {
         this._config = config;

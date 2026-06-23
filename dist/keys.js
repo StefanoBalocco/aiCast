@@ -1,8 +1,10 @@
 import { createHash, createHmac } from 'node:crypto';
 export class Keys {
     static _instrumentalLiteral = 'instrumental';
+    static defaultLanguage = 'en';
     static bandKey(prompt, language) {
-        return createHmac('md5', language.trim().toLowerCase()).update(prompt.trim().toLowerCase(), 'utf8').digest('hex');
+        const lang = (language ?? '').trim().toLowerCase() || Keys.defaultLanguage;
+        return createHmac('md5', lang).update(prompt.trim().toLowerCase(), 'utf8').digest('hex');
     }
     static themeKey(prompt) {
         let returnValue;

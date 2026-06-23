@@ -152,6 +152,7 @@ export class Daemon {
 				// Advance playback state only after the file is confirmed readable
 				await stateStore.setLastPlayedIndex( meta.bandKey, meta.themeKey, meta.index );
 				await stateStore.setCursor( meta.bandKey, meta.themeKey, meta.position );
+				await stateStore.incrementTotalPlays();
 			}
 		} );
 

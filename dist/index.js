@@ -129,6 +129,7 @@ export class Daemon {
             onSongStart: async (meta) => {
                 await stateStore.setLastPlayedIndex(meta.bandKey, meta.themeKey, meta.index);
                 await stateStore.setCursor(meta.bandKey, meta.themeKey, meta.position);
+                await stateStore.incrementTotalPlays();
             }
         });
         const generator = new Generator({

@@ -3,10 +3,12 @@ export class StateStore {
     _path;
     _entries;
     _playCursor;
+    _totalPlays;
     constructor(path) {
         this._path = path;
         this._entries = {};
         this._playCursor = undefined;
+        this._totalPlays = 0;
     }
     async load() {
         let returnValue;
@@ -37,15 +39,23 @@ export class StateStore {
                 else {
                     this._playCursor = undefined;
                 }
+                if ('number' === typeof typed.totalPlays && typed.totalPlays >= 0) {
+                    this._totalPlays = typed.totalPlays;
+                }
+                else {
+                    this._totalPlays = 0;
+                }
             }
             else {
                 this._entries = {};
                 this._playCursor = undefined;
+                this._totalPlays = 0;
             }
         }
         catch (error) {
             this._entries = {};
             this._playCursor = undefined;
+            this._totalPlays = 0;
         }
         return returnValue;
     }
@@ -125,6 +135,17 @@ export class StateStore {
         }
         await this._sync();
     }
+    get totalPlays() {
+        return this._totalPlays;
+    }
+    async incrementTotalPlays() {
+        this._totalPlays = this._totalPlays + 1;
+        await this._sync();
+    }
+    async resetTotalPlays() {
+        this._totalPlays = 0;
+        await this._sync();
+    }
     _ensure(bKey) {
         let returnValue = this._entries[bKey];
         if (undefined === returnValue) {
@@ -137,7 +158,7 @@ export class StateStore {
     }
     async _sync() {
         const tmpPath = this._path + '.tmp';
-        const serializable = { entries: this._entries };
+        const serializable = { entries: this._entries, totalPlays: this._totalPlays };
         if (undefined !== this._playCursor) {
             serializable.playCursor = this._playCursor;
         }

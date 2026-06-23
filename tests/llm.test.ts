@@ -189,3 +189,62 @@ test( 'LlmClient does not send Authorization header when apiKey is empty', async
 
 	t.false( 'Authorization' in headers );
 } );
+
+test( 'LlmClient includes reasoning_effort in request when configured', async ( t ) => {
+	const config: TextEndpointConfig = {
+		url: 'http://localhost:8080/api/v1',
+		apiKey: 'test-key',
+		model: 'gpt-4',
+		reasoningEffort: 'high'
+	};
+
+	let capturedBody: unknown = null;
+
+	const fakeFetch: typeof fetch = async ( _url: string | URL | Request, init?: RequestInit ) => {
+		if( init?.body ) {
+			capturedBody = JSON.parse( init.body.toString() );
+		}
+		return new Response( JSON.stringify( {
+			choices: [ { message: { content: 'Test Band' } } ]
+		} ), { status: 200 } );
+	};
+
+	const client: LlmClient = new LlmClient( config, fakeFetch );
+	await client.bandName( 'dark pop', 'en' );
+
+	t.true( null !== capturedBody );
+	const body: { reasoning_effort?: string } = capturedBody as { reasoning_effort?: string };
+	t.is( body.reasoning_effort, 'high' );
+} );
+
+test( 'LlmClient omits reasoning_effort from request when undefined', async ( t ) => {
+	const config: TextEndpointConfig = {
+		url: 'http://localhost:8080/api/v1',
+		apiKey: 'test-key',
+		model: 'gpt-4'
+	};
+
+	let capturedBody: unknown = null;
+
+	const fakeFetch: typeof fetch = async ( _url: string | URL | Request, init?: RequestInit ) => {
+		if( init?.body ) {
+			capturedBody = JSON.parse( init.body.toString() );
+		}
+		return new Response( JSON.stringify( {
+			choices: [ { message: { content: 'Test Band' } } ]
+		} ), { status: 200 } );
+	};
+
+	const client: LlmClient = new LlmClient( config, fakeFetch );
+	await client.bandName( 'dark pop', 'en' );
+
+	t.true( null !== capturedBody );
+	const body: Record<string, unknown> = capturedBody as Record<string, unknown>;
+	t.false( 'reasoning_effort' in body );
+} );
+
+test( 'songFromResponse parses title with lazy regex stripping trailing spaces', ( t ) => {
+	const response: string = 'TITLE: My Song   \n[verse]\nLyrics';
+	const song: { title: string; lyrics: Undefinedable<string> } = LlmClient.songFromResponse( response, true );
+	t.is( song.title, 'My Song' );
+} );
