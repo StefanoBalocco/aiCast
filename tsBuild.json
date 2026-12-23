@@ -1,0 +1,55 @@
+[
+	{
+		"target": "backend",
+		"prefix": "backend",
+		"tsConfig": "tsconfig.json",
+		"name": "Backend"
+	},
+	{
+		"target": "frontend",
+		"prefix": "frontend",
+		"tsConfig": "tsconfig.json",
+		"name": "Frontend",
+		"templatesJs": [
+			{
+				"filename": "src/panel.tpl",
+				"destination": "frontend/dist",
+				"output": "esm"
+			}
+		],
+		"minify": {
+			"files": [ "dist/app.js", "dist/panel-nav.js", "dist/error-messages.js", "dist/text-services.js", "dist/panel.mjs" ],
+			"terser": {
+				"enabled": true,
+				"module": true,
+				"toplevel": true,
+				"mangle": "^_"
+			},
+			"terserCompanion": true
+		},
+		"copy": [
+			{
+				"destination": "www",
+				"clean": true,
+				"files": [ "dist/app.min.js", "dist/panel-nav.min.js", "dist/error-messages.min.js", "dist/text-services.min.js", "dist/panel.min.mjs", "style.css" ]
+			}
+		],
+		"templatesHtml": [
+			{
+				"filename": "index.html",
+				"destination": "www",
+				"variables": [
+					{ "name": "hashStyleCss", "type": "hash-shake256-96", "value": [ "../www/style.css", "" ] },
+					{ "name": "hashAppMinJs", "type": "hash-shake256-96", "value": [ "../www/app.min.js", "" ] },
+					{ "name": "hashPanelMinMjs", "type": "hash-shake256-96", "value": [ "../www/panel.min.mjs", "." ] }
+				]
+			}
+		]
+	},
+	{
+		"target": "tests",
+		"prefix": "tests",
+		"tsConfig": "tsconfig.json",
+		"name": "Tests"
+	}
+]

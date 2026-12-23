@@ -1,0 +1,30 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"types": [ "node" ],
+		"declaration": false,
+		"sourceMap": true,
+		"removeComments": true,
+		"strict": true,
+		"noImplicitAny": true,
+		"strictNullChecks": true,
+		"strictFunctionTypes": true,
+		"strictPropertyInitialization": true,
+		"noImplicitThis": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noImplicitReturns": true,
+		"allowSyntheticDefaultImports": true,
+		"skipLibCheck": true,
+		"outDir": "dist",
+		"rootDir": "src",
+		"paths": {
+			"#backend/*": [ "../backend/dist/*" ],
+			"#frontend/panel": [ "../frontend/dist/panel.mjs" ],
+			"#frontend/*": [ "../frontend/dist/*" ]
+		}
+	},
+	"include": [ "src/**/*.ts" ]
+}

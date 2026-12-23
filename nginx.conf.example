@@ -1,0 +1,67 @@
+# aiCast production Nginx configuration.
+#
+# Serves the generated www/ assets and proxies the daemon API and stream.
+# Copy this file to /etc/nginx/sites-available/aicast and symlink it into
+# /etc/nginx/sites-enabled, or adapt it to your own server block.
+
+server {
+	listen 80;
+	server_name _;
+
+	# The panel and the API require a login; /stream below is public. Create the
+	# password file with: htpasswd -c /etc/nginx/aicast.htpasswd <user>
+	# Basic authentication sends the password readable on plain HTTP: serve this
+	# block over TLS when it is reachable from outside a trusted network.
+	auth_basic "aiCast";
+	auth_basic_user_file /etc/nginx/aicast.htpasswd;
+
+	# Generated production assets (pnpm build writes www/).
+	root /var/www/aicast/www;
+	index index.html;
+
+	# SPA-style fallback: unknown paths resolve to the panel page.
+	try_files $uri $uri/ /index.html;
+
+	# Content hashes version the CSS, application, and renderer URLs
+	# (style.css, app.min.js, panel.min.mjs). The location below matches every
+	# JavaScript module — the hashed app.min.js and panel.min.mjs as well as the
+	# unversioned helper modules (panel-nav.min.js, error-messages.min.js) — and
+	# sends Cache-Control: no-cache to each. CSS has no explicit cache header in
+	# this example.
+	location ~* \.(js|mjs)$ {
+		add_header Cache-Control "no-cache";
+	}
+
+	# Daemon API. The default admin listener is 127.0.0.1:8008.
+	location ^~ /api/ {
+		proxy_pass http://127.0.0.1:8008;
+		proxy_http_version 1.1;
+		proxy_set_header Host $host;
+		proxy_set_header X-Real-IP $remote_addr;
+		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+		proxy_set_header X-Forwarded-Proto $scheme;
+	}
+
+	# Live MP3 stream. Buffering and proxy cache are disabled so audio flows
+	# through immediately; ICY metadata is forwarded and timeouts are long.
+	#
+	# When streamListen is enabled in config.json, the daemon serves /stream
+	# on a dedicated listener and omits it from the admin listener. In that
+	# case point ONLY this proxy_pass at that listener (host:port) and leave
+	# the /api/ proxy_pass at the admin listener.
+	location = /stream {
+		auth_basic off;
+		proxy_pass http://127.0.0.1:8008;
+		proxy_http_version 1.1;
+		proxy_set_header Host $host;
+		proxy_set_header X-Real-IP $remote_addr;
+		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+		proxy_set_header X-Forwarded-Proto $scheme;
+		proxy_set_header icy-metadata $http_icy_metadata;
+		proxy_buffering off;
+		proxy_cache off;
+		proxy_read_timeout 3600s;
+		proxy_send_timeout 3600s;
+		gzip off;
+	}
+}

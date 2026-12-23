@@ -2,74 +2,49 @@ import test from 'ava';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { Library } from '#dist/library.js';
-import { Keys } from '#dist/keys.js';
+import { Library } from '#backend/library.js';
+import { Keys } from '#backend/keys.js';
+import { testBandId } from './fixtures.js';
 test('fileStem formats correctly', (t) => {
-    const sA = Keys.bandKey('dark pop', 'en');
+    const sA = testBandId('dark pop', 'en');
     const lA = Keys.themeKey('rain');
     const name = Library.fileStem(sA, lA, 1);
     t.true(name.includes(sA));
     t.true(name.includes(lA));
     t.true(name.endsWith('_00001'));
 });
-test('scanIndexes filters by Keys.bandKey and Keys.themeKey', async (t) => {
+test('the library counts the MP3 files of one band and theme', async (t) => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-lib-'));
     try {
         const libDir = path.join(tmpDir, 'library');
         await fs.mkdir(libDir);
-        const sA = Keys.bandKey('dark pop', 'en');
+        const sA = testBandId('dark pop', 'en');
         const lA = Keys.themeKey('rain');
         await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 1) + '.mp3'), 'data');
         await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 3) + '.mp3'), 'data');
         await fs.writeFile(path.join(libDir, Library.fileStem(sA, 'instrumental', 1) + '.mp3'), 'data');
         await fs.writeFile(path.join(libDir, 'garbage.mp3'), 'data');
         const library = new Library(libDir);
-        const indexes = await library.scanIndexes(sA, lA);
-        t.deepEqual(indexes, new Set([1, 3]));
-        const instIndexes = await library.scanIndexes(sA, 'instrumental');
-        t.deepEqual(instIndexes, new Set([1]));
+        t.is(await library.countReady(sA, lA, 0), 2);
+        t.is(await library.countReady(sA, 'instrumental', 0), 1);
+        t.is(await new Library(path.join(tmpDir, 'missing')).countReady(sA, lA, 0), 0);
     }
     finally {
         await fs.rm(tmpDir, { recursive: true });
     }
 });
-test('nextReady returns smallest index > lastPlayed', async (t) => {
+test('has() tells whether a file of a song is saved', async (t) => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-lib-'));
     try {
-        const libDir = path.join(tmpDir, 'library');
-        await fs.mkdir(libDir);
-        const sA = Keys.bandKey('dark pop', 'en');
+        const sA = testBandId('dark pop', 'en');
         const lA = Keys.themeKey('rain');
-        await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 1) + '.mp3'), 'data');
-        await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 3) + '.mp3'), 'data');
-        const library = new Library(libDir);
-        const next1 = await library.nextReady(sA, lA, 0);
-        t.is(next1, 1);
-        const next2 = await library.nextReady(sA, lA, 1);
-        t.is(next2, 3);
-        const next3 = await library.nextReady(sA, lA, 3);
-        t.is(next3, undefined);
-    }
-    finally {
-        await fs.rm(tmpDir, { recursive: true });
-    }
-});
-test('allocateIndex finds smallest n > lastPlayed not in scanIndexes', async (t) => {
-    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-lib-'));
-    try {
-        const libDir = path.join(tmpDir, 'library');
-        await fs.mkdir(libDir);
-        const sA = Keys.bandKey('dark pop', 'en');
-        const lA = Keys.themeKey('rain');
-        await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 1) + '.mp3'), 'data');
-        await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 3) + '.mp3'), 'data');
-        const library = new Library(libDir);
-        const alloc1 = await library.allocateIndex(sA, lA, 0);
-        t.is(alloc1, 2);
-        const alloc2 = await library.allocateIndex(sA, lA, 1);
-        t.is(alloc2, 2);
-        const alloc3 = await library.allocateIndex(sA, lA, 3);
-        t.is(alloc3, 4);
+        await fs.writeFile(path.join(tmpDir, Library.fileStem(sA, lA, 2) + '.mp3'), 'data');
+        await fs.writeFile(path.join(tmpDir, Library.fileStem(sA, lA, 3) + '.txt'), 'data');
+        const library = new Library(tmpDir);
+        t.true(await library.has(sA, lA, 2, 'mp3'));
+        t.false(await library.has(sA, lA, 2, 'txt'));
+        t.true(await library.has(sA, lA, 3, 'txt'));
+        t.false(await library.has(sA, lA, 3, 'mp3'));
     }
     finally {
         await fs.rm(tmpDir, { recursive: true });
@@ -80,7 +55,7 @@ test('countReady counts files after lastPlayed', async (t) => {
     try {
         const libDir = path.join(tmpDir, 'library');
         await fs.mkdir(libDir);
-        const sA = Keys.bandKey('dark pop', 'en');
+        const sA = testBandId('dark pop', 'en');
         const lA = Keys.themeKey('rain');
         await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 1) + '.mp3'), 'data');
         await fs.writeFile(path.join(libDir, Library.fileStem(sA, lA, 3) + '.mp3'), 'data');

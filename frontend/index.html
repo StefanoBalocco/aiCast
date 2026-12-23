@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#14100b">
+	<meta name="color-scheme" content="dark">
+	<link rel="icon" href="data:,">
+	<title>aiCast control panel</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/purecss@3.0.0/build/pure-min.css">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;700&display=swap">
+	<link rel="stylesheet" href="style.css" data-tdal-attributes="href hashStyleCss">
+	<script type="importmap">
+{
+	"imports": {
+		"#frontend/panel": "./panel.min.mjs",
+		"#frontend/panel-nav.js": "./panel-nav.min.js",
+		"#frontend/error-messages.js": "./error-messages.min.js",
+		"#frontend/text-services.js": "./text-services.min.js",
+		"@stefanobalocco/myopie.js": "https://cdn.jsdelivr.net/npm/@stefanobalocco/myopie.js@2/dist/myopie.min.js"
+	}
+}
+	</script>
+</head>
+<body class="pure-dark" data-panel-renderer="./panel.min.mjs" data-tdal-attributes="data-panel-renderer hashPanelMinMjs">
+	<a class="skip-link" href="#app">Skip to content</a>
+	<main id="app" tabindex="-1"></main>
+	<script type="module" src="app.min.js" data-tdal-attributes="src hashAppMinJs"></script>
+</body>
+</html>

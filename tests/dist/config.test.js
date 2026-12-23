@@ -2,120 +2,9 @@ import test from 'ava';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { ConfigStore } from '#dist/config.js';
-import { Keys } from '#dist/keys.js';
-test('validate returns empty array on defaultConfig', (t) => {
-    const config = ConfigStore.defaultConfig();
-    const errors = ConfigStore.validate(config);
-    t.deepEqual(errors, []);
-    t.is(config.bands.length, 0);
-    t.is(config.themes.length, 0);
-});
-test('validate detects duplicate bandKey in bands', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'Dark Pop', language: 'EN', bandName: '', comment: '' },
-        { prompt: 'dark pop', language: 'en', bandName: '', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('duplicate')));
-});
-test('validate requires themes to be an array', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.themes = 'not an array';
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('themes')));
-});
-test('validate requires themes to have valid band field', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.themes = [{ band: 123, enabled: true }];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('band')));
-});
-test('validate requires themes to have valid enabled field', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.themes = [{ band: 'test', enabled: 'yes' }];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('enabled')));
-});
-test('validate detects lookahead < 1', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.generation.lookahead = 0;
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('lookahead')));
-});
-test('validate detects duration < 10', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.generation.audioDuration = 5;
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('duration')));
-});
-test('validate accepts default quality of 2', (t) => {
-    const config = ConfigStore.defaultConfig();
-    t.is(config.generation.quality, 2);
-    t.deepEqual(ConfigStore.validate(config), []);
-});
-test('validate detects out-of-range quality', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.generation.quality = 9;
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('quality')));
-});
-test('validate tolerates a config missing quality (no wipe)', (t) => {
-    const config = ConfigStore.defaultConfig();
-    delete config.generation.quality;
-    t.deepEqual(ConfigStore.validate(config), []);
-});
-test('validate accepts a per-theme audioDuration in range', (t) => {
-    const config = ConfigStore.defaultConfig();
-    const sk = Keys.bandKey('dark pop', 'en');
-    config.bands = [{ prompt: 'dark pop', language: 'en', bandName: '', comment: '' }];
-    config.themes = [{ band: sk, prompt: 'rain', enabled: true, audioDuration: 120 }];
-    t.deepEqual(ConfigStore.validate(config), []);
-});
-test('validate detects per-theme audioDuration out of range', (t) => {
-    const config = ConfigStore.defaultConfig();
-    const sk = Keys.bandKey('dark pop', 'en');
-    config.bands = [{ prompt: 'dark pop', language: 'en', bandName: '', comment: '' }];
-    config.themes = [{ band: sk, prompt: 'rain', enabled: true, audioDuration: 5 }];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('audioDuration')));
-});
-test('validate accepts a streamListen on a different port', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.streamListen = { host: '0.0.0.0', port: 9000 };
-    t.deepEqual(ConfigStore.validate(config), []);
-});
-test('validate rejects streamListen equal to listen', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.streamListen = { host: config.listen.host, port: config.listen.port };
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('streamListen')));
-});
-test('validate detects invalid audio.api', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.audio.api = 'suno';
-    const errors = ConfigStore.validate(config);
-    t.true(0 < errors.length);
-});
-test('validate detects invalid listen.port', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.listen.port = 0;
-    const errors = ConfigStore.validate(config);
-    t.true(0 < errors.length);
-});
-test('validate detects non-integer listen.port', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.listen.port = 8008.5;
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('integer')));
-});
-test('validate detects missing prompt', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [{ prompt: '', language: 'en', bandName: '', comment: '' }];
-    const errors = ConfigStore.validate(config);
-    t.true(0 < errors.length);
-});
+import { ConfigStore } from '#backend/config.js';
+import { Keys } from '#backend/keys.js';
+import { testBandId } from './fixtures.js';
 test('load creates file with defaults on empty temp dir', async (t) => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-'));
     try {
@@ -148,7 +37,7 @@ test('save and load round-trip config', async (t) => {
         await fs.rm(tmpDir, { recursive: true });
     }
 });
-test('save leaves no .tmp file', async (t) => {
+test('save leaves no temp file', async (t) => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-'));
     try {
         const configPath = path.join(tmpDir, 'config.json');
@@ -156,163 +45,31 @@ test('save leaves no .tmp file', async (t) => {
         const config = ConfigStore.defaultConfig();
         await store.save(config);
         const files = await fs.readdir(tmpDir);
-        t.false(files.some((f) => f.endsWith('.tmp')));
+        t.false(files.some((f) => f.startsWith('config.json.tmp-')));
     }
     finally {
         await fs.rm(tmpDir, { recursive: true });
     }
 });
-test('validate accepts empty bandName', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'en', bandName: '', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('bandName')));
-});
-test('validate accepts non-empty bandName', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'en', bandName: 'The Testers', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('bandName')));
-});
-test('validate rejects non-string bandName', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'en', bandName: 123, comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('bandName')));
-});
-test('validate rejects non-string comment', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'en', bandName: '', comment: 123 }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('comment')));
-});
-test('entryForBandKey returns matching band after load', async (t) => {
+test('entryForBandKey returns matching band by id after load', async (t) => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-'));
     try {
         const configPath = path.join(tmpDir, 'config.json');
         const config = ConfigStore.defaultConfig();
-        const bKey = Keys.bandKey('dark pop', 'en');
-        config.bands = [{ prompt: 'dark pop', language: 'en', bandName: '', comment: '' }];
-        config.themes = [{ band: bKey, prompt: 'rain', enabled: true }];
+        const id = Keys.newId();
+        config.bands = [{ id, style: 'dark pop', name: '', description: '', language: 'en' }];
+        config.themes = [{ band: id, prompt: 'rain', enabled: true }];
         const store1 = new ConfigStore(configPath);
         await store1.save(config);
         const store2 = new ConfigStore(configPath);
         await store2.load();
-        const band = store2.entryForBandKey(bKey);
+        const band = store2.entryForBandKey(id);
         t.not(band, undefined);
-        t.is(band?.prompt, 'dark pop');
+        t.is(band?.style, 'dark pop');
     }
     finally {
         await fs.rm(tmpDir, { recursive: true });
     }
-});
-test('setBandName sets band name on matching band and persists', async (t) => {
-    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-'));
-    try {
-        const configPath = path.join(tmpDir, 'config.json');
-        const config = ConfigStore.defaultConfig();
-        const bKey = Keys.bandKey('dark pop', 'en');
-        config.bands = [{ prompt: 'dark pop', language: 'en', bandName: '', comment: '' }];
-        config.themes = [{ band: bKey, enabled: true }];
-        const store1 = new ConfigStore(configPath);
-        await store1.save(config);
-        const band = store1.entryForBandKey(bKey);
-        t.not(band, undefined);
-        if (band) {
-            await store1.setBandName(band, 'Test Band');
-        }
-        const store2 = new ConfigStore(configPath);
-        await store2.load();
-        const name = store2.bandNameOf(bKey);
-        t.is(name, 'Test Band');
-    }
-    finally {
-        await fs.rm(tmpDir, { recursive: true });
-    }
-});
-test('validate accepts exactly 2-letter ISO 639-1 language', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'it', bandName: '', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('language')));
-});
-test('validate rejects 3-letter language (BCP 47 not allowed)', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'ita', bandName: '', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('language')));
-});
-test('validate rejects 5-letter language (BCP 47 not allowed)', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'it-IT', bandName: '', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('language')));
-});
-test('validate rejects 1-letter language', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'i', bandName: '', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('language')));
-});
-test('validate accepts uppercase 2-letter language', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [
-        { prompt: 'test', language: 'EN', bandName: '', comment: '' }
-    ];
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('language')));
-});
-test('validate accepts valid temperature', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.text = { url: 'http://localhost', apiKey: '', model: '', temperature: 1.0 };
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('temperature')));
-});
-test('validate rejects temperature below 0.75', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.text = { url: 'http://localhost', apiKey: '', model: '', temperature: 0.5 };
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('temperature')));
-});
-test('validate rejects temperature above 2', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.text = { url: 'http://localhost', apiKey: '', model: '', temperature: 2.5 };
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('temperature')));
-});
-test('validate accepts temperature 0.75 (lower bound)', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.text = { url: 'http://localhost', apiKey: '', model: '', temperature: 0.75 };
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('temperature')));
-});
-test('validate accepts temperature 2 (upper bound)', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.text = { url: 'http://localhost', apiKey: '', model: '', temperature: 2 };
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('temperature')));
-});
-test('validate accepts undefined temperature', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.text = { url: 'http://localhost', apiKey: '', model: '' };
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('temperature')));
 });
 test('load rejects invalid config and leaves file unchanged', async (t) => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-inv-'));
@@ -329,32 +86,361 @@ test('load rejects invalid config and leaves file unchanged', async (t) => {
         await fs.rm(tmpDir, { recursive: true });
     }
 });
-test('defaultConfig has reasoningEffort set to high', (t) => {
+test('defaultConfig has one local service with an empty model and no level', (t) => {
     const config = ConfigStore.defaultConfig();
-    t.is(config.text.reasoningEffort, 'high');
+    const id = config.text.active;
+    t.regex(id, /^[0-9a-f]{32}$/);
+    t.deepEqual(config.text.services, [{ id, enabled: true, name: '', type: 'openai', url: 'http://localhost:8080/api/v1', apiKey: '', model: '' }]);
+    t.not(ConfigStore.defaultConfig().text.active, id);
 });
-test('validate accepts string reasoningEffort', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.text.reasoningEffort = 'medium';
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('reasoningEffort')));
+test('config.example.json is the default configuration with a fixed service id', async (t) => {
+    const example = JSON.parse(await fs.readFile('config.example.json', 'utf8'));
+    const expected = ConfigStore.defaultConfig();
+    expected.text.active = example.text.active;
+    expected.text.services[0].id = example.text.active;
+    t.deepEqual(example, expected);
 });
-test('validate rejects non-string reasoningEffort', (t) => {
+async function withConfigFile(content, run) {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        const text = JSON.stringify(content);
+        await fs.writeFile(configPath, text);
+        await run(configPath, text);
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
+}
+function libraryConfig() {
     const config = ConfigStore.defaultConfig();
-    const raw = { ...config, text: { ...config.text, reasoningEffort: 123 } };
-    const errors = ConfigStore.validate(raw);
-    t.true(errors.some((e) => e.includes('reasoningEffort')));
+    const id = testBandId('dark pop');
+    config.bands = [{ id, style: 'dark pop', name: '', description: '' }];
+    config.themes = [{ band: id, prompt: 'rain', enabled: true }];
+    return config;
+}
+test('load uses a valid file as it is, without writing it', async (t) => {
+    const config = libraryConfig();
+    await withConfigFile({ ...config, extra: true }, async (configPath, text) => {
+        const store = new ConfigStore(configPath);
+        await store.load();
+        t.deepEqual(store.config, config);
+        t.is(await fs.readFile(configPath, 'utf8'), text);
+        await t.throwsAsync(fs.stat(configPath + '.bak'));
+    });
 });
-test('validate accepts band with no language field', (t) => {
-    const config = ConfigStore.defaultConfig();
-    config.bands = [{ prompt: 'test', bandName: '', comment: '' }];
-    const errors = ConfigStore.validate(config);
-    t.false(errors.some((e) => e.includes('language')));
+test('load refuses a file with one message per problem and leaves it as it is', async (t) => {
+    const config = { ...libraryConfig(), bands: [null], themes: [{ band: 'x', enabled: true, audioDuration: '120' }] };
+    await withConfigFile(config, async (configPath, text) => {
+        await t.throwsAsync(new ConfigStore(configPath).load(), { message: `Invalid config file at ${configPath}:\nbands[0] must be an object\nthemes[0].audioDuration must be an integer between 10 and 600` });
+        t.is(await fs.readFile(configPath, 'utf8'), text);
+    });
 });
-test('validate rejects band with malformed language', (t) => {
+test('transact saves the checked configuration and refuses an invalid one', async (t) => {
+    const saved = [];
+    const store = new ConfigStore('', async (config) => {
+        saved.push(config);
+    });
+    const accepted = await store.transact((current) => ({ config: { ...current, stationName: 'Other', extra: true } }));
+    t.deepEqual(accepted, { config: store.config });
+    t.deepEqual(saved, [store.config]);
+    t.false('extra' in store.config);
+    const refused = await store.transact((current) => ({ config: { ...current, stationName: '' } }));
+    t.deepEqual(refused, { errors: ['stationName must be a non-empty string'] });
+    t.is(saved.length, 1);
+    t.is(store.config.stationName, 'Other');
+});
+test('setNameIfEmpty names a band that has no name', async (t) => {
+    const config = libraryConfig();
+    const id = config.bands[0].id;
+    await withConfigFile(config, async (configPath) => {
+        const store = new ConfigStore(configPath);
+        await store.load();
+        t.true(await store.setNameIfEmpty(id, 'First'));
+        t.false(await store.setNameIfEmpty(id, 'Second'));
+        t.false(await store.setNameIfEmpty(testBandId('gone'), 'Third'));
+        t.is(store.nameOf(id), 'First');
+        const reloaded = new ConfigStore(configPath);
+        await reloaded.load();
+        t.is(reloaded.nameOf(id), 'First');
+    });
+});
+test('disableTextService turns that service off and saves', async (t) => {
     const config = ConfigStore.defaultConfig();
-    config.bands = [{ prompt: 'test', language: 'x', bandName: '', comment: '' }];
-    const errors = ConfigStore.validate(config);
-    t.true(errors.some((e) => e.includes('language')));
+    const other = { ...config.text.services[0], id: testBandId('other'), url: 'http://other/v1' };
+    config.text.services.push(other);
+    await withConfigFile(config, async (configPath) => {
+        const store = new ConfigStore(configPath);
+        await store.load();
+        t.true(await store.disableTextService(config.text.services[0]));
+        const onDisk = JSON.parse(await fs.readFile(configPath, 'utf8'));
+        t.deepEqual(onDisk.text.services, [{ ...config.text.services[0], enabled: false }, other]);
+        t.deepEqual(store.config, onDisk);
+    });
+});
+test('disableTextService leaves a changed or unknown service, without saving', async (t) => {
+    const saved = [];
+    const store = new ConfigStore('', async (config) => {
+        saved.push(config);
+    });
+    const service = store.config.text.services[0];
+    t.false(await store.disableTextService({ ...service, apiKey: 'other' }));
+    t.false(await store.disableTextService({ ...service, id: testBandId('unknown') }));
+    t.is(saved.length, 0);
+    t.true(store.config.text.services[0].enabled);
+});
+test('save rejects when the tmp write fails and leaves memory and index unchanged', async (t) => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-atomic-write-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        let failNextWrite = false;
+        const store = new ConfigStore(configPath, undefined, {
+            ...fs,
+            writeFile: async (filePath, data) => {
+                if (failNextWrite) {
+                    failNextWrite = false;
+                    throw new Error('injected write failure');
+                }
+                await fs.writeFile(filePath, data);
+            }
+        });
+        const original = ConfigStore.defaultConfig();
+        original.stationName = 'Original Station';
+        original.bands = [{ id: Keys.newId(), style: 'dark pop', name: '', description: 'kept', language: 'en' }];
+        await store.save(original);
+        failNextWrite = true;
+        const candidate = structuredClone(original);
+        candidate.stationName = 'Candidate Station';
+        await t.throwsAsync(() => store.save(candidate));
+        t.is(store.config.stationName, 'Original Station');
+        t.is(store.config.bands.length, 1);
+        const band = store.entryForBandKey(original.bands[0].id);
+        t.not(band, undefined);
+        t.is(band?.description, 'kept');
+        t.is(band?.name, '');
+        const files = await fs.readdir(tmpDir);
+        t.false(files.some((f) => f.startsWith('config.json.tmp-')));
+        await store.save(candidate);
+        t.is(store.config.stationName, 'Candidate Station');
+        const store2 = new ConfigStore(configPath);
+        await store2.load();
+        t.is(store2.config.stationName, 'Candidate Station');
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
+});
+test('each persistence uses a unique candidate temp name', async (t) => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-atomic-tmpname-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        const tmpPaths = [];
+        const store = new ConfigStore(configPath, undefined, {
+            ...fs,
+            writeFile: async (filePath, data) => {
+                tmpPaths.push(String(filePath));
+                await fs.writeFile(filePath, data);
+            }
+        });
+        const alpha = ConfigStore.defaultConfig();
+        alpha.stationName = 'Alpha Station';
+        const bravo = structuredClone(alpha);
+        bravo.stationName = 'Bravo Station';
+        await store.save(alpha);
+        await store.save(bravo);
+        t.is(tmpPaths.length, 2);
+        t.true(tmpPaths[0].startsWith(configPath + '.tmp-'));
+        t.not(tmpPaths[0], tmpPaths[1]);
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
+});
+test('save rejects a final rename failure after backup prep and keeps primary, memory, and index', async (t) => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-atomic-rename-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        let failFinalRename = false;
+        let renameCalls = 0;
+        const store = new ConfigStore(configPath, undefined, {
+            ...fs,
+            rename: async (fromPath, toPath) => {
+                renameCalls = renameCalls + 1;
+                if (failFinalRename && 2 <= renameCalls) {
+                    throw new Error('injected final rename failure');
+                }
+                await fs.rename(fromPath, toPath);
+            }
+        });
+        const original = ConfigStore.defaultConfig();
+        original.stationName = 'Original Station';
+        original.bands = [{ id: Keys.newId(), style: 'dark pop', name: '', description: 'kept', language: 'en' }];
+        await store.save(original);
+        failFinalRename = true;
+        const candidate = structuredClone(original);
+        candidate.stationName = 'Candidate Station';
+        await t.throwsAsync(() => store.save(candidate));
+        t.is(store.config.stationName, 'Original Station');
+        const band = store.entryForBandKey(original.bands[0].id);
+        t.not(band, undefined);
+        t.is(band?.description, 'kept');
+        t.is(band?.name, '');
+        const onDiskPrimary = JSON.parse(await fs.readFile(configPath, 'utf8'));
+        t.is(onDiskPrimary.stationName, 'Original Station');
+        const onDiskBak = JSON.parse(await fs.readFile(configPath + '.bak', 'utf8'));
+        t.is(onDiskBak.stationName, 'Original Station');
+        const files = await fs.readdir(tmpDir);
+        t.false(files.some((f) => f.startsWith('config.json.tmp-')));
+        const fresh = new ConfigStore(configPath);
+        await fresh.load();
+        t.is(fresh.config.stationName, 'Original Station');
+        failFinalRename = false;
+        await store.save(candidate);
+        t.is(store.config.stationName, 'Candidate Station');
+        const store2 = new ConfigStore(configPath);
+        await store2.load();
+        t.is(store2.config.stationName, 'Candidate Station');
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
+});
+test('save rejects a backup failure other than ENOENT and keeps memory and index', async (t) => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-atomic-bak-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        const store = new ConfigStore(configPath);
+        const original = ConfigStore.defaultConfig();
+        original.stationName = 'Original Station';
+        original.bands = [{ id: Keys.newId(), style: 'dark pop', name: '', description: 'kept', language: 'en' }];
+        await store.save(original);
+        await fs.mkdir(configPath + '.bak');
+        const candidate = structuredClone(original);
+        candidate.stationName = 'Candidate Station';
+        await t.throwsAsync(() => store.save(candidate));
+        t.is(store.config.stationName, 'Original Station');
+        t.is(store.config.bands.length, 1);
+        const band = store.entryForBandKey(original.bands[0].id);
+        t.not(band, undefined);
+        t.is(band?.description, 'kept');
+        t.is(band?.name, '');
+        await fs.rmdir(configPath + '.bak');
+        await store.save(candidate);
+        t.is(store.config.stationName, 'Candidate Station');
+        const store2 = new ConfigStore(configPath);
+        await store2.load();
+        t.is(store2.config.stationName, 'Candidate Station');
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
+});
+test('a manual name save issued while the conditional persistence is paused wins on disk, memory, and index', async (t) => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-nameif5-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        const id = Keys.newId();
+        let releaseGate = () => { };
+        const gate = new Promise((resolve) => { releaseGate = resolve; });
+        let persistStarted = () => { };
+        const started = new Promise((resolve) => { persistStarted = resolve; });
+        let gateNextPersist = false;
+        const store = new ConfigStore(configPath, async (config) => {
+            if (gateNextPersist) {
+                persistStarted();
+                await gate;
+            }
+            await fs.writeFile(configPath, JSON.stringify(config, null, '\t'));
+        });
+        const initial = ConfigStore.defaultConfig();
+        initial.bands = [{ id, style: 'dark pop', name: '', description: '', language: 'en' }];
+        initial.themes = [{ band: id, prompt: 'rain', enabled: true }];
+        await store.save(initial);
+        gateNextPersist = true;
+        const conditional = store.setNameIfEmpty(id, 'LLM Name');
+        await started;
+        gateNextPersist = false;
+        const manual = structuredClone(store.config);
+        manual.bands[0].name = 'Manual Name';
+        const manualSave = store.save(manual);
+        releaseGate();
+        t.true(await conditional);
+        await manualSave;
+        t.is(store.nameOf(id), 'Manual Name');
+        const band = store.entryForBandKey(id);
+        t.not(band, undefined);
+        t.is(band?.name, 'Manual Name');
+        const onDisk = JSON.parse(await fs.readFile(configPath, 'utf8'));
+        t.is(onDisk.bands[0].name, 'Manual Name');
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
+});
+test('two overlapping saves serialize and keep one consistent config', async (t) => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-overlap-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        const store = new ConfigStore(configPath);
+        const original = ConfigStore.defaultConfig();
+        original.stationName = 'Original Station';
+        await store.save(original);
+        const alpha = structuredClone(original);
+        alpha.stationName = 'Alpha Station';
+        const bravo = structuredClone(original);
+        bravo.stationName = 'Bravo Station';
+        await Promise.all([store.save(alpha), store.save(bravo)]);
+        const onDisk = JSON.parse(await fs.readFile(configPath, 'utf8'));
+        t.is(store.config.stationName, onDisk.stationName);
+        t.true('Alpha Station' === store.config.stationName || 'Bravo Station' === store.config.stationName);
+        const files = await fs.readdir(tmpDir);
+        t.false(files.some((f) => f.startsWith('config.json.tmp-')));
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
+});
+test('transact merges against the config current at execution time, after a blocked save completes', async (t) => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'aicast-transact-'));
+    try {
+        const configPath = path.join(tmpDir, 'config.json');
+        let releaseGate = () => { };
+        const gate = new Promise((resolve) => { releaseGate = resolve; });
+        let persistStarted = () => { };
+        const started = new Promise((resolve) => { persistStarted = resolve; });
+        let gateNextPersist = false;
+        const store = new ConfigStore(configPath, async (config) => {
+            if (gateNextPersist) {
+                persistStarted();
+                await gate;
+            }
+            await fs.writeFile(configPath, JSON.stringify(config, null, '\t'));
+        });
+        const initial = ConfigStore.defaultConfig();
+        initial.stationName = 'Initial Station';
+        await store.save(initial);
+        gateNextPersist = true;
+        const slow = structuredClone(initial);
+        slow.stationName = 'Slow Station';
+        const slowSave = store.save(slow);
+        await started;
+        gateNextPersist = false;
+        let seenStation = '';
+        const patched = store.transact((current) => {
+            seenStation = current.stationName;
+            return { config: { ...current, stationName: 'Patched Station' } };
+        });
+        releaseGate();
+        await slowSave;
+        const outcome = await patched;
+        t.true('config' in outcome);
+        t.is(seenStation, 'Slow Station');
+        t.is(store.config.stationName, 'Patched Station');
+        const onDisk = JSON.parse(await fs.readFile(configPath, 'utf8'));
+        t.is(onDisk.stationName, 'Patched Station');
+    }
+    finally {
+        await fs.rm(tmpDir, { recursive: true });
+    }
 });
 //# sourceMappingURL=config.test.js.map

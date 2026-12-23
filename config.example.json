@@ -1,0 +1,36 @@
+{
+	"stationName": "aiCast",
+	"listen": {
+		"host": "127.0.0.1",
+		"port": 8008
+	},
+	"dataDir": "./data",
+	"bands": [],
+	"themes": [],
+	"audio": {
+		"url": "http://localhost:8001",
+		"apiKey": "",
+		"api": "acestep",
+		"model": ""
+	},
+	"text": {
+		"active": "5f0c0b6e9d3a4f1c8a7e2b1d0c9f8e7a",
+		"services": [
+			{
+				"id": "5f0c0b6e9d3a4f1c8a7e2b1d0c9f8e7a",
+				"enabled": true,
+				"name": "",
+				"type": "openai",
+				"url": "http://localhost:8080/api/v1",
+				"apiKey": "",
+				"model": ""
+			}
+		]
+	},
+	"generation": {
+		"audioDuration": 180,
+		"quality": 2,
+		"lookahead": 3,
+		"disableRejectedThemes": false
+	}
+}

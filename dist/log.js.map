@@ -1,1 +1,0 @@
-{"version":3,"file":"log.js","sourceRoot":"","sources":["../src/log.ts"],"names":[],"mappings":"AAAA,MAAM,OAAO,GAAG;IACR,MAAM,CAAC,IAAI,CAAE,GAAW,EAAE,OAAe;QAC/C,OAAO,CAAC,GAAG,CAAE,IAAK,IAAI,IAAI,EAAE,CAAC,WAAW,EAAG,MAAO,GAAI,KAAM,OAAQ,EAAE,CAAE,CAAC;IAC1E,CAAC;CACD"}

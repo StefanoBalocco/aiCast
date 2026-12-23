@@ -1,29 +1,45 @@
 {
 	"name": "aicast",
-	"version": "0.1.0",
-	"description": "Generative web radio daemon: ACE-Step songs, LLM lyrics, shared MP3 broadcast",
+	"version": "0.2.0",
+	"description": "Generative web radio daemon: ACE-Step or audio.cpp songs, LLM lyrics, shared MP3 broadcast",
 	"type": "module",
 	"private": true,
 	"engines": {
-		"node": ">=20"
+		"node": "^22.20.0 || ^24.12.0 || >=26.0.0"
 	},
 	"imports": {
-		"#dist/*": "./dist/*"
+		"#backend/*": "./backend/dist/*",
+		"#frontend/panel": "./frontend/dist/panel.mjs",
+		"#frontend/*": "./frontend/dist/*"
 	},
 	"scripts": {
-		"build": "node build.mjs daemon tests",
-		"tests": "ava",
-		"start": "node dist/index.js"
+		"build": "tsBuild all",
+		"build:backend": "tsBuild backend",
+		"build:frontend": "tsBuild frontend",
+		"build:tests": "tsBuild tests",
+		"tests": "node tests/dist/www-stability.js && c8 --include=backend/src --include=backend/dist --include=frontend/src --include=frontend/dist --exclude-after-remap --per-file --reporter=text --reporter=lcov ava",
+		"start": "node backend/dist/index.js"
 	},
 	"dependencies": {
-		"@hono/node-server": "^1.19.14",
-		"hono": "^4.12.25",
-		"mp3tag.js": "^3.16.0"
+		"@ai-sdk/anthropic": "^4.0.127",
+		"@ai-sdk/open-responses": "^2.0.105",
+		"@ai-sdk/openai-compatible": "^3.0.111",
+		"@hono/node-server": "^2.1.0",
+		"ai": "^7.0.66",
+		"codec-parser": "^2.5.0",
+		"hono": "^4",
+		"mp3tag.js": "^3",
+		"zod": "^4.4.3"
 	},
 	"devDependencies": {
-		"@types/node": "^25.9.3",
-		"ava": "~6.4.1",
-		"typescript": "^5.9.3"
+		"@stefanobalocco/jtdal": "^8",
+		"@stefanobalocco/myopie.js": "^2",
+		"@stefanobalocco/tsbuild": "^3",
+		"@types/jsdom": "^28",
+		"@types/node": "^24",
+		"ava": "^8",
+		"c8": "^12",
+		"jsdom": "^28"
 	},
 	"ava": {
 		"files": [

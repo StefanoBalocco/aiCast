@@ -1,0 +1,32 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"lib": [ "ESNext", "DOM", "DOM.Iterable" ],
+		"declaration": true,
+		"sourceMap": true,
+		"removeComments": true,
+		"strict": true,
+		"noImplicitAny": true,
+		"strictNullChecks": true,
+		"strictFunctionTypes": true,
+		"strictPropertyInitialization": true,
+		"noImplicitThis": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noImplicitReturns": true,
+		"allowSyntheticDefaultImports": true,
+		"skipLibCheck": true,
+		"outDir": "./dist",
+		"rootDir": "./src",
+		"paths": {
+			"@stefanobalocco/myopie.js": [ "../../node_modules/@stefanobalocco/myopie.js/dist/myopie.d.ts" ],
+			"#frontend/panel": [ "./src/panel-renderer.d.ts" ],
+		"#frontend/panel-nav.js": [ "./src/panel-nav.ts" ],
+		"#frontend/error-messages.js": [ "./src/error-messages.ts" ],
+		"#frontend/text-services.js": [ "./src/text-services.ts" ]
+		}
+	},
+	"include": [ "src" ]
+}

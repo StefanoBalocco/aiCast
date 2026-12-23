@@ -1,5 +1,5 @@
 import test from 'ava';
-import { AsyncQueue } from '#dist/queue.js';
+import { AsyncQueue } from '#backend/queue.js';
 test('AsyncQueue executes a single job', async (t) => {
     const queue = new AsyncQueue();
     const result = await queue.run('job-1', async () => 'done');
@@ -119,9 +119,10 @@ test('AsyncQueue handles many concurrent requests', async (t) => {
     const queue = new AsyncQueue();
     const order = [];
     const promises = [];
-    for (let i = 0; i < 5; i++) {
-        const idx = i;
-        promises.push(queue.run(`j${i}`, async () => {
+    const cL1 = 5;
+    for (let iL1 = 0; iL1 < cL1; iL1++) {
+        const idx = iL1;
+        promises.push(queue.run(`j${iL1}`, async () => {
             order.push(idx);
             await new Promise((r) => setTimeout(r, 5));
             return idx;
